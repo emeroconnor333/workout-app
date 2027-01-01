@@ -10,7 +10,7 @@ import {
   Timer,
   Trash2,
 } from "lucide-react";
-import type { Log, Row, Session } from "./model";
+import type { Exercise, Log, Row, Session } from "./model";
 import styles from "./Logger.module.css";
 
 type Props = {
@@ -22,12 +22,18 @@ type Props = {
   onBack: () => void;
 };
 
-function previousSets(history: Log[], name: string) {
+function decimalInput(value: string) {
+  const normalized = value.replace(",", ".").replace(/^\./, "0.");
+  return /^\d{0,4}(\.\d{0,3})?$/.test(normalized) ? normalized : null;
+}
+
+function previousSets(history: Log[], { name, unit = "reps" }: Exercise) {
   const key = name.trim().toLowerCase();
   for (const log of history) {
     const index = log.routine.exercises.findIndex(
       (exercise, i) =>
         exercise.name.trim().toLowerCase() === key &&
+        (exercise.unit ?? "reps") === unit &&
         log.rows[i].some((row) => row.done),
     );
     if (index >= 0) return log.rows[index].filter((row) => row.done);
@@ -80,9 +86,15 @@ export default function Logger({
 }: Props) {
   const { routine, index, rows } = session;
   const exercise = routine.exercises[index];
-  const previous = previousSets(history, exercise.name);
+  const unit = exercise.unit ?? "reps";
+  const distance = unit === "km";
+  const previous = previousSets(history, exercise);
   const total = rows.flat().length;
   const completed = rows.flat().filter((row) => row.done).length;
+  const nextIndex =
+    index < rows.length - 1
+      ? index + 1
+      : rows.findIndex((sets, i) => i < index && sets.some((row) => !row.done));
   const dialog = useRef<HTMLDialogElement>(null);
   const [discard, setDiscard] = useState(false);
   const [error, setError] = useState<number | null>(null);
@@ -113,7 +125,7 @@ export default function Logger({
   function toggle(i: number, row: Row) {
     if (row.done) {
       changeRow(i, { done: false }, 0);
-    } else if (!Number(row.reps)) {
+    } else if (!(Number(row.reps) > 0)) {
       setError(i);
       document.getElementById(`reps-${i}`)?.focus();
     } else {
@@ -122,7 +134,8 @@ export default function Logger({
         i,
         {
           done: true,
-          weight: Number(row.weight) ? String(Number(row.weight)) : "",
+          weight:
+            !distance && Number(row.weight) ? String(Number(row.weight)) : "",
           reps: String(Number(row.reps)),
         },
         rest ? Date.now() + exercise.rest * 1000 : 0,
@@ -139,7 +152,7 @@ export default function Logger({
         <div>
           <strong>{routine.name}</strong>
           <div className="muted">
-            {completed} of {total} sets logged
+            {completed} of {total} {total === 1 ? "set" : "sets"} logged
           </div>
         </div>
         <button
@@ -170,22 +183,31 @@ export default function Logger({
         <h1>{exercise.name}</h1>
         <div className={styles.target}>
           <strong>
-            {exercise.sets} sets × {exercise.reps} reps
+            {exercise.sets > 1 && `${exercise.sets} sets × `}
+            {exercise.reps} {unit}
           </strong>
-          <span>
-            <Timer size={16} />
-            {exercise.rest}s rest
-          </span>
+          {exercise.rest > 0 && (
+            <span>
+              <Timer size={16} />
+              {exercise.rest}s rest
+            </span>
+          )}
         </div>
         {exercise.note && <p className="muted">{exercise.note}</p>}
       </div>
 
-      <section className={`card ${styles.card}`} aria-label="Log sets">
+      <section
+        className={`card ${styles.card}`}
+        aria-label="Log sets"
+        data-unit={unit}
+      >
         <div className={`${styles.row} ${styles.labels}`}>
           <span>Set</span>
           <span>Previous</span>
-          <span>kg</span>
-          <span>Reps</span>
+          {!distance && <span>kg</span>}
+          <span>
+            {unit === "seconds" ? "Sec" : unit === "reps" ? "Reps" : "km"}
+          </span>
           <span>Done</span>
         </div>
         {rows[index].map((row, i) => {
@@ -195,33 +217,43 @@ export default function Logger({
               <div className={styles.row} data-done={row.done}>
                 <strong>{i + 1}</strong>
                 <span>
-                  {last ? `${last.weight || "BW"} × ${last.reps}` : "—"}
+                  {!last
+                    ? "—"
+                    : distance
+                      ? `${last.reps} km`
+                      : unit === "seconds"
+                        ? `${last.weight ? last.weight + " × " : ""}${last.reps}s`
+                        : `${last.weight || "BW"} × ${last.reps}`}
                 </span>
+                {!distance && (
+                  <input
+                    aria-label={`Set ${i + 1} weight in kg`}
+                    inputMode="decimal"
+                    placeholder={unit === "seconds" ? "–" : "BW"}
+                    readOnly={row.done}
+                    value={row.weight}
+                    onChange={(event) => {
+                      const weight = decimalInput(event.target.value);
+                      if (weight !== null) changeRow(i, { weight });
+                    }}
+                  />
+                )}
                 <input
-                  aria-label={`Set ${i + 1} weight in kg`}
-                  inputMode="decimal"
-                  placeholder="BW"
-                  readOnly={row.done}
-                  value={row.weight}
-                  onChange={(event) => {
-                    const weight = event.target.value
-                      .replace(",", ".")
-                      .replace(/^\./, "0.");
-                    if (/^\d{0,4}(\.\d{0,3})?$/.test(weight))
-                      changeRow(i, { weight });
-                  }}
-                />
-                <input
-                  aria-label={`Set ${i + 1} reps`}
+                  aria-label={`Set ${i + 1} ${unit}`}
                   id={`reps-${i}`}
                   aria-invalid={error === i}
-                  inputMode="numeric"
+                  inputMode={distance ? "decimal" : "numeric"}
                   placeholder="–"
                   readOnly={row.done}
                   value={row.reps}
                   onChange={(event) => {
-                    const reps = event.target.value;
-                    if (/^\d{0,4}$/.test(reps)) changeRow(i, { reps });
+                    const value = event.target.value;
+                    const reps = distance
+                      ? decimalInput(value)
+                      : /^\d{0,4}$/.test(value)
+                        ? value
+                        : null;
+                    if (reps !== null) changeRow(i, { reps });
                   }}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" && !row.done) {
@@ -240,13 +272,23 @@ export default function Logger({
               </div>
               {error === i && (
                 <div role="alert" className={styles.error}>
-                  Enter at least 1 rep to log this set.
+                  {distance
+                    ? "Enter a distance greater than 0 km."
+                    : unit === "seconds"
+                      ? "Enter at least 1 second to log this set."
+                      : "Enter at least 1 rep to log this set."}
                 </div>
               )}
             </div>
           );
         })}
-        <div className={styles.hint}>Leave kg blank for bodyweight (BW).</div>
+        <div className={styles.hint}>
+          {distance
+            ? "Enter the distance in kilometres, e.g. 5.2."
+            : unit === "seconds"
+              ? "Enter seconds. Weight is optional."
+              : "Leave kg blank for bodyweight (BW)."}
+        </div>
       </section>
 
       <div className={styles.navigation}>
@@ -258,9 +300,10 @@ export default function Logger({
         >
           <ChevronLeft />
         </button>
-        {index < rows.length - 1 && completed < total ? (
-          <button className="primary" onClick={() => go(index + 1)}>
-            Next exercise <ArrowRight size={20} />
+        {nextIndex >= 0 && completed < total ? (
+          <button className="primary" onClick={() => go(nextIndex)}>
+            {nextIndex < index ? "Back to unfinished sets" : "Next exercise"}{" "}
+            <ArrowRight size={20} />
           </button>
         ) : (
           <button
@@ -272,17 +315,20 @@ export default function Logger({
           </button>
         )}
       </div>
-      <div className={styles.tip}>
-        <Lightbulb size={19} />
-        {previous.length
-          ? "Aim for clean reps first. Once every set feels controlled at the top of your range, try the smallest weight increase next time."
-          : "Start light. Choose a weight that leaves you able to do two more clean reps at the end of each set."}
-      </div>
+      {(routine.description || unit === "reps") && (
+        <div className={styles.tip}>
+          <Lightbulb size={19} />
+          {routine.description ||
+            (previous.length
+              ? "Aim for clean reps first. Once every set feels controlled at the top of your range, try the smallest weight increase next time."
+              : "Start light. Choose a weight that leaves you able to do two more clean reps at the end of each set.")}
+        </div>
+      )}
       <button className={styles.discard} onClick={() => confirm(true)}>
         <Trash2 size={16} />
         Discard workout
       </button>
-      {session.restUntil > 0 && (
+      {exercise.rest > 0 && session.restUntil > 0 && (
         <RestTimer
           key={session.restUntil}
           until={session.restUntil}
@@ -305,7 +351,7 @@ export default function Logger({
         <p className="muted">
           {discard
             ? "All entries for this workout will be lost. You can’t undo this."
-            : `Save ${completed} of ${total} sets to your history?${completed < total ? " Unchecked sets won’t be saved." : ""}`}
+            : `Save ${completed} of ${total} ${total === 1 ? "set" : "sets"} to your history?${completed < total ? " Unchecked sets won’t be saved." : ""}`}
         </p>
         <button className="secondary" onClick={() => dialog.current?.close()}>
           Keep training

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ChevronDown, Dumbbell, Flame, TrendingUp } from "lucide-react";
-import type { Data, Log, Row } from "./model";
+import type { Data, Exercise, Log, Row } from "./model";
 import { streak } from "./streak";
 import styles from "./Progress.module.css";
 
@@ -16,14 +16,22 @@ function label(key: string, year = false) {
 
 function completed(log: Log) {
   return log.routine.exercises
-    .map(({ name }, i) => ({
+    .map(({ name, unit = "reps" }, i) => ({
+      key: `${unit}:${name.trim().toLowerCase()}`,
       name,
+      unit,
       sets: log.rows[i].filter((row) => row.done),
     }))
     .filter((exercise) => exercise.sets.length);
 }
 
-function describe(row: Row) {
+type Unit = NonNullable<Exercise["unit"]>;
+
+function describe(row: Row, unit: Unit) {
+  if (unit !== "reps") {
+    const quantity = `${row.reps} ${unit === "seconds" ? "s" : "km"}`;
+    return Number(row.weight) > 0 ? `${row.weight} kg × ${quantity}` : quantity;
+  }
   return Number(row.weight) > 0
     ? `${row.weight} kg × ${row.reps}`
     : `${row.reps} ${Number(row.reps) === 1 ? "rep" : "reps"}`;
@@ -33,32 +41,40 @@ type Workout = { log: Log; exercises: ReturnType<typeof completed> };
 
 function Trends({ workouts }: { workouts: Workout[] }) {
   const [choice, setChoice] = useState("");
-  const names = new Map<string, string>();
+  const names = new Map<string, { name: string; unit: Unit }>();
   for (const { exercises } of workouts) {
-    for (const { name } of exercises) {
-      const key = name.trim().toLowerCase();
-      if (!names.has(key)) names.set(key, name);
+    for (const { key, name, unit } of exercises) {
+      if (!names.has(key)) names.set(key, { name, unit });
     }
   }
   const selected = names.has(choice) ? choice : names.keys().next().value;
-  if (!selected) return null;
+  const exercise = selected && names.get(selected);
+  if (!exercise) return null;
+  const { unit } = exercise;
 
   const points = [];
   for (const { log, exercises } of workouts) {
     const sets = exercises
-      .filter((e) => e.name.trim().toLowerCase() === selected)
+      .filter((e) => e.key === selected)
       .flatMap((e) => e.sets);
     if (!sets.length) continue;
-    const [best] = sets.sort(
-      (a, b) =>
-        Number(b.weight) - Number(a.weight) || Number(b.reps) - Number(a.reps),
-    );
+    const [best] = sets.sort((a, b) => {
+      const weight = Number(b.weight) - Number(a.weight);
+      const quantity = Number(b.reps) - Number(a.reps);
+      return unit === "reps" ? weight || quantity : quantity || weight;
+    });
     points.push({ log, best });
     if (points.length === 5) break;
   }
-  const weighted = points.some(({ best }) => Number(best.weight) > 0);
+  const weighted =
+    unit === "reps" && points.some(({ best }) => Number(best.weight) > 0);
   const metric = (row: Row) => Number(weighted ? row.weight : row.reps);
-  const max = Math.max(1, ...points.map(({ best }) => metric(best)));
+  const max = Math.max(...points.map(({ best }) => metric(best))) || 1;
+  const titles = {
+    reps: weighted ? "Heaviest set" : "Most reps in a set",
+    seconds: "Longest duration",
+    km: "Longest distance",
+  };
   return (
     <section className={styles.section}>
       <h2>Exercise trends</h2>
@@ -69,17 +85,18 @@ function Trends({ workouts }: { workouts: Workout[] }) {
             value={selected}
             onChange={(e) => setChoice(e.target.value)}
           >
-            {Array.from(names, ([key, name]) => (
+            {Array.from(names, ([key, { name, unit }]) => (
               <option key={key} value={key}>
                 {name}
+                {unit !== "reps" && ` (${unit})`}
               </option>
             ))}
           </select>
           <ChevronDown size={18} aria-hidden />
         </div>
         <p>
-          {weighted ? "Heaviest set" : "Most reps in a set"} · Last{" "}
-          {points.length} {points.length === 1 ? "workout" : "workouts"}
+          {titles[unit]} · Last {points.length}{" "}
+          {points.length === 1 ? "workout" : "workouts"}
         </p>
         {points.map(({ log, best }) => (
           <div className={styles.point} key={log.id}>
@@ -87,7 +104,7 @@ function Trends({ workouts }: { workouts: Workout[] }) {
             <div>
               <span style={{ width: (metric(best) / max) * 100 + "%" }} />
             </div>
-            <strong>{describe(best)}</strong>
+            <strong>{describe(best, unit)}</strong>
           </div>
         ))}
         {points.length === 1 && <p>Log this exercise again to compare sets.</p>}
@@ -111,12 +128,12 @@ function Entry({ log, exercises }: Workout) {
         </span>
         <ChevronDown size={20} aria-hidden />
       </summary>
-      {exercises.map(({ name, sets }, i) => (
+      {exercises.map(({ name, unit, sets }, i) => (
         <div key={i}>
           <strong>{name}</strong>
           <ol>
             {sets.map((row, j) => (
-              <li key={j}>{describe(row)}</li>
+              <li key={j}>{describe(row, unit)}</li>
             ))}
           </ol>
         </div>

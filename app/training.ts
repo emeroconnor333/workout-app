@@ -1,62 +1,121 @@
 import type { Data, Plan, Routine, Session } from "./model";
 import { dateKey } from "./model";
 
-function routine(
-  id: string,
-  name: string,
-  items: [string, string, string][],
-): Routine {
-  return {
-    id,
-    name,
-    exercises: items.map(([name, reps, note], i) => ({
-      id: id + i,
-      name,
-      sets: i < 3 ? 3 : 2,
-      reps,
-      note,
-      rest: i < 3 ? 120 : 75,
-    })),
-  };
-}
+const stretches = [
+  "Half-kneeling hip flexor",
+  "Hamstring",
+  "Figure four",
+  "Calf",
+  "Doorway chest",
+  "Child’s pose",
+];
 const plan: Plan = {
-  days: ["a", null, "b", null, "c", null, null],
+  days: [null, "gym", null, "gym", null, "run", null],
   routines: [
-    routine("a", "Full body A", [
-      [
-        "Goblet squat",
-        "8–10",
-        "Keep the weight close and knees tracking over toes.",
+    {
+      id: "gym",
+      name: "Gym session",
+      minutes: 45,
+      description:
+        "After lifting · 8 minutes of stretching. Hold each stretch for 30 seconds twice per side. Log one set after both sides.",
+      exercises: [
+        ...[
+          "Goblet squat",
+          "Romanian deadlift",
+          "Dumbbell bench press",
+          "Lat pulldown or seated row",
+        ].map((name, i) => ({
+          id: "lift-" + i,
+          name,
+          sets: 3,
+          reps: "6–10",
+          rest: 120,
+        })),
+        {
+          id: "carry",
+          name: "Farmer’s carry",
+          sets: 3,
+          reps: "30–40",
+          unit: "seconds",
+          rest: 120,
+        },
+        ...stretches.map((name, i) => ({
+          id: "stretch-" + i,
+          name,
+          sets: 2,
+          reps: "30",
+          unit: "seconds" as const,
+          rest: 0,
+          note: "Hold for 30 seconds on each side, then check off one set.",
+        })),
       ],
-      [
-        "Dumbbell bench press",
-        "8–12",
-        "Plant your feet and lower with control.",
+    },
+    {
+      id: "home",
+      name: "Home backup",
+      minutes: 20,
+      description:
+        "Instead of a gym session · 3 rounds. Do one set of each exercise per round, resting as needed.",
+      exercises: [
+        {
+          id: "split",
+          name: "Bulgarian split squat",
+          sets: 3,
+          reps: "8–15",
+          rest: 0,
+          note: "Each leg",
+        },
+        {
+          id: "hinge",
+          name: "Single-leg Romanian deadlift",
+          sets: 3,
+          reps: "10–15",
+          rest: 0,
+          note: "Each leg",
+        },
+        { id: "push", name: "Press-ups", sets: 3, reps: "6–12", rest: 0 },
+        {
+          id: "row",
+          name: "One-arm row",
+          sets: 3,
+          reps: "15–25",
+          rest: 0,
+          note: "Each side",
+        },
+        {
+          id: "press",
+          name: "Overhead press",
+          sets: 3,
+          reps: "10–20",
+          rest: 0,
+        },
       ],
-      ["Seated cable row", "8–12", "Pull elbows back without rocking."],
-      ["Hip thrust", "10–12", "Pause at the top without arching your back."],
-      ["Dead bug", "8–10", "Reps per side. Keep your lower back supported."],
-    ]),
-    routine("b", "Full body B", [
-      ["Romanian deadlift", "8–10", "Push hips back, keeping weights close."],
-      ["Lat pulldown", "8–12", "Pull towards your upper chest."],
-      ["Dumbbell shoulder press", "8–12", "Keep ribs down and press smoothly."],
-      ["Reverse lunge", "8–10", "Reps per side. Step back with control."],
-      ["Pallof press", "10–12", "Reps per side. Resist rotation."],
-    ]),
-    routine("c", "Full body C", [
-      ["Leg press", "8–12", "Keep hips against the pad and lower slowly."],
-      [
-        "Incline dumbbell press",
-        "8–12",
-        "Use a low incline and keep wrists over elbows.",
+    },
+    {
+      id: "run",
+      name: "Weekend run",
+      description: "Run once this weekend. Choose Saturday or Sunday in Plan.",
+      exercises: [
+        {
+          id: "distance",
+          name: "Run",
+          sets: 1,
+          reps: "5",
+          unit: "km",
+          rest: 0,
+          note: "Log your distance in kilometres.",
+        },
       ],
-      ["Seated cable row", "8–12", "Keep shoulders away from ears."],
-      ["Leg curl", "10–15", "Control the return."],
-      ["Standing calf raise", "12–15", "Pause at the top, then lower slowly."],
-    ]),
+    },
   ],
 };
+
+// The original app clears sample on any edit or plan import.
+export function upgradeStarter(data: Data, today: string): Data {
+  if (!data.sample || data.plan.routines.map((r) => r.id).join(",") !== "a,b,c")
+    return data;
+  return { ...replacePlan(data, plan, today), sample: true };
+}
 export function initial(today: string): Data {
   return {
     sample: true,

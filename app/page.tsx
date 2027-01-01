@@ -8,7 +8,7 @@ import {
   ChartNoAxesColumn,
 } from "lucide-react";
 import { dateKey, type Data, type Routine } from "./model";
-import { initial, replacePlan, start } from "./training";
+import { initial, replacePlan, start, upgradeStarter } from "./training";
 import { backupSchema } from "./backup";
 import { streak } from "./streak";
 import Plan from "./Plan";
@@ -38,9 +38,12 @@ export default function App() {
     try {
       const saved = localStorage.getItem(key);
       snapshot.current = saved;
-      setData(
-        saved ? backupSchema.parse(JSON.parse(saved)) : initial(dateKey()),
-      );
+      const loaded = saved
+        ? backupSchema.parse(JSON.parse(saved))
+        : initial(dateKey());
+      const current = upgradeStarter(loaded, dateKey());
+      if (current === loaded) setData(loaded);
+      else save(current);
     } catch {
       warn(
         "Unable to read saved data. Restore a backup in Settings to replace it. Changes here will not be saved.",

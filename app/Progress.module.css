@@ -103,7 +103,7 @@
 }
 .point {
   display: grid;
-  grid-template-columns: 52px 1fr 36%;
+  grid-template-columns: 52px 1fr max(36%, 108px);
   align-items: center;
   font-size: 13px;
   gap: 10px;

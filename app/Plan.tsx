@@ -47,6 +47,16 @@ export default function PlanView({ plan, onSave, onStart, sample }: Props) {
   const { routines, days } = plan;
   const count = days.filter(Boolean).length;
 
+  function schedule(day: number, routineId: string) {
+    const next = [...days];
+    next[day] = routineId || null;
+    if (routineId === "run" && (day === 5 || day === 6)) {
+      const other = day === 5 ? 6 : 5;
+      if (next[other] === routineId) next[other] = null;
+    }
+    onSave({ routines, days: next });
+  }
+
   function save(routine: Routine) {
     const next = routines.some((r) => r.id === routine.id)
       ? routines.map((r) => (r.id === routine.id ? routine : r))
@@ -95,14 +105,7 @@ export default function PlanView({ plan, onSave, onStart, sample }: Props) {
                 aria-label={day}
                 value={days[i] ?? ""}
                 disabled={!routines.length}
-                onChange={(event) =>
-                  onSave({
-                    routines,
-                    days: days.map((id, index) =>
-                      index === i ? event.target.value || null : id,
-                    ),
-                  })
-                }
+                onChange={(event) => schedule(i, event.target.value)}
               >
                 <option value="">Rest</option>
                 {routines.map((r) => (
@@ -135,6 +138,9 @@ export default function PlanView({ plan, onSave, onStart, sample }: Props) {
           <article key={r.id} className={`card ${styles.routine}`}>
             <div className={styles.heading}>
               <h3>{r.name}</h3>
+              {r.minutes && (
+                <span className={styles.duration}>{r.minutes} min</span>
+              )}
               <button
                 className="icon"
                 aria-label={`Edit ${r.name}`}
@@ -143,12 +149,20 @@ export default function PlanView({ plan, onSave, onStart, sample }: Props) {
                 <Pencil size={18} />
               </button>
             </div>
+            {r.description && (
+              <p className={styles.instructions}>{r.description}</p>
+            )}
             <ul>
               {r.exercises.map((ex) => (
                 <li key={ex.id}>
-                  <span>{ex.name}</span>
                   <span>
-                    {ex.sets} × {ex.reps}
+                    {ex.name}
+                    {ex.note && <small>{ex.note}</small>}
+                  </span>
+                  <span>
+                    {ex.sets} × {ex.reps}{" "}
+                    {ex.unit === "seconds" ? "sec" : (ex.unit ?? "reps")}
+                    {ex.rest > 0 && <small>{ex.rest} sec rest</small>}
                   </span>
                 </li>
               ))}
@@ -205,11 +219,14 @@ function RoutineEditor({
     onSave({
       id: routine.id,
       name: field("routine"),
+      minutes: Number(field("minutes")) || undefined,
+      description: field("description") || undefined,
       exercises: exercises.map(({ id }, i) => ({
         id,
         name: field("name" + i),
         sets: Number(field("sets" + i)),
         reps: field("reps" + i),
+        unit: field("unit" + i) as Exercise["unit"],
         rest: Number(field("rest" + i)),
         note: field("note" + i),
       })),
@@ -245,6 +262,25 @@ function RoutineEditor({
               pattern=".*\S.*"
               maxLength={60}
               placeholder="Upper body"
+            />
+          </label>
+          <label className={styles.detail}>
+            Duration in minutes (optional)
+            <input
+              name="minutes"
+              defaultValue={routine.minutes}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={999}
+            />
+          </label>
+          <label className={styles.detail}>
+            Instructions (optional)
+            <textarea
+              name="description"
+              defaultValue={routine.description}
+              rows={3}
             />
           </label>
           {exercises.map((ex, i) => (
@@ -291,7 +327,19 @@ function RoutineEditor({
                   />
                 </label>
                 <label>
-                  Reps
+                  Rest (sec)
+                  <input
+                    name={"rest" + i}
+                    defaultValue={ex.rest || ""}
+                    placeholder="None"
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={900}
+                  />
+                </label>
+                <label>
+                  Target
                   <input
                     name={"reps" + i}
                     defaultValue={ex.reps}
@@ -301,16 +349,12 @@ function RoutineEditor({
                   />
                 </label>
                 <label>
-                  Rest (sec)
-                  <input
-                    name={"rest" + i}
-                    defaultValue={ex.rest}
-                    required
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    max={900}
-                  />
+                  Unit
+                  <select name={"unit" + i} defaultValue={ex.unit ?? "reps"}>
+                    <option value="reps">Reps</option>
+                    <option value="seconds">Seconds</option>
+                    <option value="km">km</option>
+                  </select>
                 </label>
               </div>
               <label>

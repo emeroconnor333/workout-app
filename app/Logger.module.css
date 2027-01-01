@@ -93,6 +93,9 @@
   font-variant-numeric: tabular-nums;
   font-size: 15px;
 }
+.card[data-unit="km"] .row {
+  grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1fr) 46px;
+}
 .row span {
   color: var(--muted);
   font-size: 12px;
@@ -175,6 +178,7 @@
   line-height: 1.6;
 }
 .tip {
+  white-space: pre-line;
   align-items: flex-start;
   padding: 0 4px;
 }

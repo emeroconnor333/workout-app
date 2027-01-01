@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Download, FileInput, Upload } from "lucide-react";
 import type { Data } from "./model";
-import { replacePlan } from "./training";
+import { replacePlan, upgradeStarter } from "./training";
 import { backupSchema, planSchema } from "./backup";
 export default function Settings({
   data,
@@ -51,7 +51,7 @@ export default function Settings({
           )
         )
           return;
-        save(restored, true);
+        save(upgradeStarter(restored, today), true);
         notify("Backup restored.");
       }
     } catch {

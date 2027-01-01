@@ -2,11 +2,18 @@ export type Exercise = {
   id: string;
   name: string;
   sets: number;
+  unit?: "reps" | "seconds" | "km";
   reps: string;
   rest: number;
   note?: string;
 };
-export type Routine = { id: string; name: string; exercises: Exercise[] };
+export type Routine = {
+  id: string;
+  name: string;
+  minutes?: number;
+  description?: string;
+  exercises: Exercise[];
+};
 export type Plan = { routines: Routine[]; days: (string | null)[] }; // Monday first, routine IDs
 export type Row = { weight: string; reps: string; done: boolean };
 export type Session = {

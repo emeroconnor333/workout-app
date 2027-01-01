@@ -8,6 +8,7 @@ import {
   Layers3,
   Moon,
   Timer,
+  Route,
 } from "lucide-react";
 import { nextRoutine, shift, weekday } from "./training";
 import type { Data, Routine } from "./model";
@@ -46,15 +47,22 @@ export default function Today({
         : "Next up · " + dayName;
   const exercises = routine?.exercises ?? [];
   const sets = exercises.reduce((total, e) => total + e.sets, 0);
+  const home =
+    routine?.id === "gym" && !active
+      ? plan.routines.find((r) => r.id === "home")
+      : undefined;
+  const distance =
+    exercises.length === 1 && exercises[0].unit === "km" ? exercises[0] : null;
   const minutes =
+    routine?.minutes ??
     5 +
-    5 *
-      Math.round(
-        exercises.reduce(
-          (total, e) => total + 60 + 45 * e.sets + e.rest * (e.sets - 1),
-          0,
-        ) / 300,
-      );
+      5 *
+        Math.round(
+          exercises.reduce(
+            (total, e) => total + 60 + 45 * e.sets + e.rest * (e.sets - 1),
+            0,
+          ) / 300,
+        );
   return (
     <>
       <div className="between date">
@@ -108,35 +116,59 @@ export default function Today({
       <div className="dashboard">
         <div>
           {routine ? (
-            <section className="hero">
-              <div className="eyebrow">
-                <i />
-                {label}
-              </div>
-              <h2>{routine.name}</h2>
-              <div className="meta">
-                <span>
-                  <Clock3 />
-                  {minutes} min
-                </span>
-                <span>
-                  <Dumbbell />
-                  {exercises.length} exercises
-                </span>
-                <span>
-                  <Layers3 />
-                  {sets} sets
-                </span>
-              </div>
-              <button className="primary" onClick={() => onStart(routine)}>
-                {active
-                  ? "Resume workout"
-                  : next?.day === today
-                    ? "Start workout"
-                    : "Start now"}
-                <ArrowRight size={21} />
-              </button>
-            </section>
+            <>
+              {" "}
+              <section className="hero">
+                <div className="eyebrow">
+                  <i />
+                  {label}
+                </div>
+                <h2>{routine.name}</h2>
+                <div className="meta">
+                  {distance ? (
+                    <span>
+                      <Route />
+                      {distance.reps} km
+                    </span>
+                  ) : (
+                    <>
+                      <span>
+                        <Clock3 />
+                        {minutes} min
+                      </span>
+                      <span>
+                        <Dumbbell />
+                        {exercises.length}{" "}
+                        {exercises.length === 1 ? "exercise" : "exercises"}
+                      </span>
+                      <span>
+                        <Layers3 />
+                        {sets} {sets === 1 ? "set" : "sets"}
+                      </span>
+                    </>
+                  )}
+                </div>
+                <button className="primary" onClick={() => onStart(routine)}>
+                  {active
+                    ? "Resume workout"
+                    : next?.day === today
+                      ? "Start workout"
+                      : "Start now"}
+                  <ArrowRight size={21} />
+                </button>
+              </section>
+              {home && (
+                <button
+                  className="secondary alternative"
+                  onClick={() => onStart(home)}
+                >
+                  Start {home.name} instead <ArrowRight size={17} />
+                </button>
+              )}
+              {routine.description && (
+                <p className="tip">{routine.description}</p>
+              )}
+            </>
           ) : (
             <section className="card empty">
               <h2>No workout scheduled</h2>
@@ -152,7 +184,7 @@ export default function Today({
             <div className="between">
               <h2>Exercises</h2>
               <button onClick={edit}>
-                {sample ? "Sample plan" : "View plan"} <ArrowRight size={16} />
+                {sample ? "Edit plan" : "View plan"} <ArrowRight size={16} />
               </button>
             </div>
             <div className="card">
@@ -165,25 +197,30 @@ export default function Today({
                     <span>
                       <b>{e.name}</b>
                       <small>
-                        {e.sets} {e.sets === 1 ? "set" : "sets"} × {e.reps} reps
+                        {e.sets > 1 && e.sets + " sets × "}
+                        {e.reps} {e.unit ?? "reps"}
                       </small>
                     </span>
                     <ChevronDown size={18} />
                   </summary>
                   <div className="cue">
-                    <span>
-                      <Timer size={16} />
-                      Rest {e.rest}s between sets
-                    </span>
+                    {e.rest > 0 && (
+                      <span>
+                        <Timer size={16} />
+                        Rest {e.rest}s between sets
+                      </span>
+                    )}
                     {e.note && <p>{e.note}</p>}
                   </div>
                 </details>
               ))}
             </div>
-            <p className="tip">
-              Warm up first with easy movement and lighter sets. Choose a load
-              that leaves 2–3 good reps in reserve. Stop if you feel pain.
-            </p>
+            {!distance && (
+              <p className="tip">
+                Warm up first with easy movement and lighter sets. Choose a load
+                that leaves 2–3 good reps in reserve. Stop if you feel pain.
+              </p>
+            )}
           </section>
         )}
       </div>

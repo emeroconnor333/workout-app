@@ -6,6 +6,7 @@ const exercise = z.object({
   sets: z.int().min(1).max(20),
   rest: z.int().min(0).max(900),
   reps: text,
+  unit: z.enum(["reps", "seconds", "km"]).optional(),
   note: z.string().optional(),
 });
 function unique(items: { id: string }[]) {
@@ -14,6 +15,8 @@ function unique(items: { id: string }[]) {
 const routine = z.object({
   id: text,
   name: text,
+  minutes: z.int().min(1).max(999).optional(),
+  description: z.string().optional(),
   exercises: z.array(exercise).min(1).refine(unique),
 });
 export const planSchema = z
