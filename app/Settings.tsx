@@ -21,7 +21,7 @@ export default function Settings({
     );
     const a = document.createElement("a");
     a.href = url;
-    a.download = "repday-" + today + ".json";
+    a.download = "workout-tracker-" + today + ".json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
@@ -35,7 +35,7 @@ export default function Settings({
           !confirm(
             "Replace your plan with " +
               plan.routines.length +
-              " routines? Your history and active workout will stay.",
+              " routines? Your history will stay.",
           )
         )
           return;
@@ -47,7 +47,7 @@ export default function Settings({
           !confirm(
             "Restore backup with " +
               restored.history.length +
-              " workouts? This replaces ALL local data, including your current session.",
+              " workouts? This replaces ALL local data.",
           )
         )
           return;
@@ -58,7 +58,7 @@ export default function Settings({
       notify(
         "Could not read this " +
           mode +
-          ". Choose a valid Repday JSON file. Nothing was changed.",
+          ". Choose a valid Workout Tracker JSON file. Nothing was changed.",
       );
     }
   }
@@ -108,8 +108,8 @@ export default function Settings({
           Android, use Chrome’s menu → Install app or Add to Home screen.
         </p>
         <p>
-          Launch once online before training offline. Install before logging
-          workouts, as your phone may keep app and browser data separate.
+          Launch once online before training offline. Install before marking
+          workouts done, as your phone may keep app and browser data separate.
         </p>
       </section>
     </div>

@@ -16,7 +16,7 @@
   font-size: 14px;
 }
 .badge {
-  background: #d0fd5214;
+  background: var(--blush);
   color: var(--accent);
   border-radius: 20px;
   padding: 6px 12px;
@@ -50,7 +50,7 @@
   appearance: none;
   background: transparent;
   color: inherit;
-  color-scheme: dark;
+  color-scheme: light;
   text-align: right;
   text-align-last: right;
   text-overflow: ellipsis;
@@ -105,7 +105,7 @@
   align-items: flex-start;
 }
 .routine li > :first-child {
-  color: #f9faf6;
+  color: var(--ink);
 }
 .routine ul {
   list-style: none;
@@ -123,6 +123,17 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+.done,
+.done span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.done {
+  justify-content: space-between;
+  color: var(--accent);
+  font-weight: 800;
+}
 .routine > button,
 .fields > button {
   width: 100%;
@@ -139,7 +150,7 @@
   color: inherit;
 }
 .editor::backdrop {
-  background: #000b;
+  background: #45113a80;
 }
 .editor form {
   max-height: 92dvh;
@@ -169,8 +180,8 @@
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #101111;
-  color: white;
+  background: white;
+  color: var(--ink);
   font: inherit;
   font-size: 16px;
   padding: 10px;
@@ -198,6 +209,6 @@
   margin: 12px 0;
 }
 .remove {
-  color: #ff9f91;
+  color: var(--danger);
   margin-top: 10px;
 }

@@ -1,14 +1,14 @@
 import "@fontsource-variable/manrope";
-import "@fontsource/barlow-condensed/latin-700.css";
+import "@fontsource/racing-sans-one/latin-400.css";
 import "./globals.css";
 export const metadata = {
-  title: "Repday — Workout log",
-  description: "Your strength training plan and workout log.",
+  title: "Workout Tracker",
+  description: "See your workout and mark it as done.",
   manifest: "/manifest.webmanifest",
   icons: { apple: "/icon-180.png", icon: "/icon-192.png" },
-  appleWebApp: { capable: true, title: "Repday" },
+  appleWebApp: { capable: true, title: "Workout Tracker" },
 };
-export const viewport = { themeColor: "#101111", viewportFit: "cover" };
+export const viewport = { themeColor: "#ffdaef", viewportFit: "cover" };
 export default function RootLayout({
   children,
 }: {

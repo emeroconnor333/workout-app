@@ -8,12 +8,21 @@ import {
   ChartNoAxesColumn,
 } from "lucide-react";
 import { dateKey, type Data, type Routine } from "./model";
-import { initial, replacePlan, start, upgradeStarter } from "./training";
+import {
+  initial,
+  replacePlan,
+  markDone,
+  undoDone,
+  upgradeStarter,
+} from "./training";
 import { backupSchema } from "./backup";
 import { streak } from "./streak";
+import { setupOffline } from "./offline";
+import Guide from "./Guide";
+import { ready } from "./timer";
 import Plan from "./Plan";
 import Progress from "./Progress";
-import Logger from "./Logger";
+
 import Today from "./Today";
 import Settings from "./Settings";
 
@@ -23,11 +32,12 @@ const tabs = [
   ["Plan", CalendarDays],
   ["Progress", ChartNoAxesColumn],
 ] as const;
-type Page = (typeof tabs)[number][0] | "Settings" | "Workout";
+type Page = (typeof tabs)[number][0] | "Settings" | "Guide";
 export default function App() {
   const [page, setPage] = useState<Page>("Today");
   const [data, setData] = useState<Data>();
   const [today, setToday] = useState("");
+  const [offlineWarning, warnOffline] = useState("");
   const [warning, warn] = useState("");
   const snapshot = useRef<string | null>(null);
   const [unreadable, setUnreadable] = useState(false);
@@ -53,13 +63,7 @@ export default function App() {
     }
     const interval = setInterval(refresh, 30000);
     window.addEventListener("focus", refresh);
-    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
-      navigator.serviceWorker
-        .register("/sw.js")
-        .catch(() =>
-          warn("Offline setup failed. Reopen while online to try again."),
-        );
-    }
+    if (process.env.NODE_ENV === "production") void setupOffline(warnOffline);
     return () => {
       clearInterval(interval);
       window.removeEventListener("focus", refresh);
@@ -90,46 +94,44 @@ export default function App() {
     window.scrollTo(0, 0);
   }
   if (!data) return <main aria-busy="true" />;
-  const { plan, session, history } = data;
-  function launch(routine: Routine) {
-    if (!data) return;
-    if (!session) save({ ...data, session: start(routine) });
-    else if (
-      session.routine !== routine &&
-      !confirm("A workout is already in progress. Resume it instead?")
-    )
-      return;
-    go("Workout");
-  }
+  const { plan, history } = data;
+  const completed = history.filter((item) => item.date === today);
+  const onDone = (routine: Routine) => {
+    setToday(dateKey());
+    const next = markDone(data, routine);
+    if (next.timer?.routine.id === routine.id)
+      save({ ...next, timer: undefined });
+    else save(next);
+  };
+  const onStart = (routine: Routine) => {
+    if (!data.timer) save({ ...data, timer: ready(data, routine) });
+    go("Guide");
+  };
+  const onUndo = (id: string) => save(undoDone(data, id, dateKey()));
   const count = streak(data, today);
-  const workout = page === "Workout" && session;
+
   return (
     <main className={page === "Today" ? "home" : ""}>
+      {offlineWarning && (
+        <div role="status" className="warning">
+          {offlineWarning}
+        </div>
+      )}
       {warning && (
         <div className="warning" role="alert">
           {warning}
         </div>
       )}
-      {workout ? (
-        <Logger
-          session={session}
-          history={history}
-          onChange={(s) => save({ ...data, session: s })}
-          onBack={() => go("Today")}
-          onDiscard={() => {
-            save({ ...data, session: null });
+      {page === "Guide" && data.timer ? (
+        <Guide
+          key={data.timer.index + ":" + data.timer.set + ":" + data.timer.rest}
+          data={data}
+          timer={data.timer}
+          save={save}
+          exit={() => go("Today")}
+          finish={() => {
+            onDone(data.timer!.routine);
             go("Today");
-          }}
-          onFinish={(s) => {
-            save({
-              ...data,
-              session: null,
-              history: [
-                { ...s, date: dateKey(), finished: Date.now() },
-                ...history,
-              ],
-            });
-            go("Progress");
           }}
         />
       ) : (
@@ -138,12 +140,10 @@ export default function App() {
             <button
               className="brand"
               onClick={() => go("Today")}
-              aria-label="Repday home"
+              aria-label="Workout Tracker home"
             >
-              <i />
-              <i />
-              <i />
-              REPDAY
+              <span aria-hidden="true" />
+              Workout Tracker
             </button>
             <button
               className="fire"
@@ -166,20 +166,27 @@ export default function App() {
               key={today + viewDate}
               today={today}
               data={data}
-              onStart={launch}
+              onStart={onStart}
+              onDone={onDone}
+              onUndo={onUndo}
               edit={() => go("Plan")}
-              progress={() => go("Progress")}
             />
           )}
           {page === "Plan" && (
             <Plan
               plan={plan}
+              activeId={data.timer?.routine.id}
+              completed={completed}
               sample={data.sample}
               onSave={(p) => save(replacePlan(data, p, dateKey()))}
-              onStart={launch}
+              onStart={onStart}
+              onDone={onDone}
+              onUndo={onUndo}
             />
           )}
-          {page === "Progress" && <Progress data={data} today={today} />}
+          {page === "Progress" && (
+            <Progress onUndo={onUndo} data={data} today={today} />
+          )}
           {page === "Settings" && (
             <Settings data={data} today={today} save={save} />
           )}
