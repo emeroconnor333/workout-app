@@ -49,11 +49,35 @@ const session = z
       s.rows.every((row, i) => row.length === s.routine.exercises[i].sets),
   );
 export const backupSchema = z.object({
+  timer: z
+    .object({
+      routine,
+      index: z.int().nonnegative(),
+      set: z.int().nonnegative(),
+      rest: z.boolean(),
+      remaining: z.int().min(0).max(5999000),
+      deadline: z.int().nonnegative().nullable(),
+    })
+    .refine((t) => {
+      const e = t.routine.exercises[t.index];
+      return e && t.set < e.sets && (!t.rest || e.rest > 0);
+    })
+    .optional(),
+  durations: z.record(z.string(), z.int().min(1).max(5999)).optional(),
   plan: planSchema,
   sample: z.boolean(),
   session: session.nullable(),
   history: z.array(
-    session.safeExtend({ finished: z.int(), date: z.iso.date() }),
+    z.union([
+      session.safeExtend({ finished: z.int(), date: z.iso.date() }),
+      z.object({
+        kind: z.literal("attendance"),
+        id: text,
+        routine,
+        finished: z.int(),
+        date: z.iso.date(),
+      }),
+    ]),
   ),
   schedules: z
     .array(

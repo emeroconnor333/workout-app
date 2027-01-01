@@ -1,15 +1,5 @@
 import { useState } from "react";
-import {
-  ArrowRight,
-  Check,
-  ChevronDown,
-  Clock3,
-  Dumbbell,
-  Layers3,
-  Moon,
-  Timer,
-  Route,
-} from "lucide-react";
+import { ArrowRight, Check, Clock3, Dumbbell, Moon, Route } from "lucide-react";
 import { nextRoutine, shift, weekday } from "./training";
 import type { Data, Routine } from "./model";
 
@@ -20,49 +10,51 @@ export default function Today({
   data,
   today,
   onStart,
+  onDone,
   edit,
-  progress,
+  onUndo,
 }: {
   data: Data;
   today: string;
   onStart: (r: Routine) => void;
+  onDone: (r: Routine) => void;
   edit: () => void;
-  progress: () => void;
+  onUndo: (id: string) => void;
 }) {
   const [selected, select] = useState(today);
-  const { plan, session, history, sample } = data;
-  const completed = history.find((log) => log.date === selected);
-  const active = !!session;
+  const [showHome, setShowHome] = useState(false);
+  const { plan, history } = data;
+  const completed =
+    selected === today && data.timer
+      ? undefined
+      : history.find((item) => item.date === selected);
   const next = nextRoutine(plan, selected, !!completed);
-  const routine = session?.routine ?? next?.routine;
-  const scheduled = plan.days[weekday(selected)];
-  const recovery = !scheduled && !completed;
-  const dayName = next && format(next.day, { weekday: "long" });
-  const label = active
-    ? "In progress"
-    : next?.day === today
-      ? "Today’s workout"
-      : next?.day === selected
-        ? dayName + "’s workout"
-        : "Next up · " + dayName;
-  const exercises = routine?.exercises ?? [];
-  const sets = exercises.reduce((total, e) => total + e.sets, 0);
-  const home =
-    routine?.id === "gym" && !active
+  const alternative =
+    next?.routine.id === "gym"
       ? plan.routines.find((r) => r.id === "home")
       : undefined;
+  const active =
+    selected === today && !showHome ? data.timer?.routine : undefined;
+  const routine =
+    active ??
+    completed?.routine ??
+    (showHome && alternative ? alternative : next?.routine);
+  const recovery = !plan.days[weekday(selected)] && !completed;
+  const label = active
+    ? "In progress"
+    : completed
+      ? "Done"
+      : showHome
+        ? "Home option"
+        : next?.day === today
+          ? "Today’s workout"
+          : next && "Next up · " + format(next.day, { weekday: "long" });
+  const doneToday = history.find(
+    (item) => item.date === today && item.routine.id === routine?.id,
+  );
+  const exercises = routine?.exercises ?? [];
   const distance =
     exercises.length === 1 && exercises[0].unit === "km" ? exercises[0] : null;
-  const minutes =
-    routine?.minutes ??
-    5 +
-      5 *
-        Math.round(
-          exercises.reduce(
-            (total, e) => total + 60 + 45 * e.sets + e.rest * (e.sets - 1),
-            0,
-          ) / 300,
-        );
   return (
     <>
       <div className="between date">
@@ -89,7 +81,10 @@ export default function Today({
                 (done ? ", completed" : plan.days[i] ? ", workout" : ", rest")
               }
               aria-pressed={selected === key}
-              onClick={() => select(key)}
+              onClick={() => {
+                select(key);
+                setShowHome(false);
+              }}
             >
               <small>{format(key, { weekday: "short" })}</small>
               <strong>{Number(key.slice(-2))}</strong>
@@ -102,11 +97,6 @@ export default function Today({
           );
         })}
       </div>
-      {!active && completed && (
-        <button className="notice" onClick={progress}>
-          <Check /> {completed.routine.name} complete <ArrowRight size={18} />
-        </button>
-      )}
       {!active && recovery && routine && (
         <div className="notice">
           <Moon size={18} />
@@ -117,13 +107,14 @@ export default function Today({
         <div>
           {routine ? (
             <>
-              {" "}
               <section className="hero">
                 <div className="eyebrow">
                   <i />
                   {label}
                 </div>
-                <h2>{routine.name}</h2>
+                <div className="cover">
+                  <h2>{routine.name}</h2>
+                </div>
                 <div className="meta">
                   {distance ? (
                     <span>
@@ -132,47 +123,74 @@ export default function Today({
                     </span>
                   ) : (
                     <>
-                      <span>
-                        <Clock3 />
-                        {minutes} min
-                      </span>
+                      {routine.minutes && (
+                        <span>
+                          <Clock3 />
+                          {routine.minutes} min
+                        </span>
+                      )}
                       <span>
                         <Dumbbell />
                         {exercises.length}{" "}
                         {exercises.length === 1 ? "exercise" : "exercises"}
                       </span>
-                      <span>
-                        <Layers3 />
-                        {sets} {sets === 1 ? "set" : "sets"}
-                      </span>
                     </>
                   )}
                 </div>
-                <button className="primary" onClick={() => onStart(routine)}>
-                  {active
-                    ? "Resume workout"
-                    : next?.day === today
-                      ? "Start workout"
-                      : "Start now"}
-                  <ArrowRight size={21} />
-                </button>
+                {!completed && !doneToday && routine.id === "gym" && (
+                  <button
+                    className="primary guide-start"
+                    onClick={() => onStart(routine)}
+                  >
+                    {data.timer ? "Resume workout" : "Start workout"}{" "}
+                    <ArrowRight size={20} />
+                  </button>
+                )}
+                {completed || doneToday ? (
+                  <div className="done" role="status">
+                    <Check />{" "}
+                    {completed && selected !== today
+                      ? "Completed"
+                      : "Done today"}
+                    {(!completed || selected === today) && doneToday && (
+                      <button onClick={() => onUndo(doneToday.id)}>Undo</button>
+                    )}
+                  </div>
+                ) : (
+                  <button
+                    className={
+                      routine.id === "gym" ? "secondary quick-done" : "primary"
+                    }
+                    onClick={() => {
+                      onDone(routine);
+                      select(today);
+                      setShowHome(false);
+                    }}
+                  >
+                    <Check size={21} />
+                    {selected === today ? "Mark as done" : "Mark done today"}
+                  </button>
+                )}
               </section>
-              {home && (
+              {alternative && !completed && !data.timer && (
                 <button
                   className="secondary alternative"
-                  onClick={() => onStart(home)}
+                  onClick={() => setShowHome(!showHome)}
                 >
-                  Start {home.name} instead <ArrowRight size={17} />
+                  {showHome
+                    ? "Back to " + next?.routine.name
+                    : "Use " + alternative.name + " instead"}{" "}
+                  <ArrowRight size={17} />
                 </button>
               )}
-              {routine.description && (
+              {routine.id !== "gym" && routine.description && (
                 <p className="tip">{routine.description}</p>
               )}
             </>
           ) : (
             <section className="card empty">
               <h2>No workout scheduled</h2>
-              <p>Choose your gym days or start a routine from your plan.</p>
+              <p>Choose your gym days or mark a routine as done in Plan.</p>
               <button onClick={edit} className="primary">
                 Open plan <ArrowRight />
               </button>
@@ -184,37 +202,28 @@ export default function Today({
             <div className="between">
               <h2>Exercises</h2>
               <button onClick={edit}>
-                {sample ? "Edit plan" : "View plan"} <ArrowRight size={16} />
+                Edit plan <ArrowRight size={16} />
               </button>
             </div>
             <div className="card">
               {exercises.map((e, i) => (
-                <details key={e.id}>
-                  <summary>
-                    <span className="num">
-                      {String(i + 1).padStart(2, "0")}
-                    </span>
-                    <span>
-                      <b>{e.name}</b>
-                      <small>
-                        {e.sets > 1 && e.sets + " sets × "}
-                        {e.reps} {e.unit ?? "reps"}
-                      </small>
-                    </span>
-                    <ChevronDown size={18} />
-                  </summary>
-                  <div className="cue">
-                    {e.rest > 0 && (
-                      <span>
-                        <Timer size={16} />
-                        Rest {e.rest}s between sets
-                      </span>
-                    )}
-                    {e.note && <p>{e.note}</p>}
+                <div className="movement" key={e.id}>
+                  <span className="num">{String(i + 1).padStart(2, "0")}</span>
+                  <div>
+                    <b>{e.name}</b>
+                    <small>
+                      {e.sets > 1 && e.sets + " × "}
+                      {e.reps} {e.unit ?? "reps"}
+                      {e.rest > 0 && " · " + e.rest + "s rest"}
+                      {e.note && " · " + e.note}
+                    </small>
                   </div>
-                </details>
+                </div>
               ))}
             </div>
+            {routine.id === "gym" && routine.description && (
+              <p className="tip">{routine.description}</p>
+            )}
             {!distance && (
               <p className="tip">
                 Warm up first with easy movement and lighter sets. Choose a load

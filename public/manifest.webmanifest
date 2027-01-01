@@ -1,12 +1,12 @@
 {
-  "name": "Repday — Workout log",
-  "short_name": "Repday",
-  "description": "Plan and track strength workouts offline.",
+  "name": "Workout Tracker",
+  "short_name": "Workout Tracker",
+  "description": "Plan workouts and track attendance offline.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#101111",
-  "theme_color": "#101111",
+  "background_color": "#ffdaef",
+  "theme_color": "#ffdaef",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },

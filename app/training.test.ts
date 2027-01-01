@@ -1,10 +1,13 @@
+import type { Routine, Session } from "./model";
+import { streak } from "./streak";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   initial,
   nextRoutine,
   replacePlan,
-  start,
+  markDone,
+  undoDone,
   upgradeStarter,
 } from "./training";
 import { backupSchema, planSchema } from "./backup";
@@ -16,7 +19,7 @@ test("a completed workout advances past rest to the next planned day", () => {
   assert.equal(nextRoutine(data.plan, "2026-03-08", false)?.day, "2026-03-10");
 });
 test("plan replacement retains active and historical snapshots", () => {
-  const session = start(data.plan.routines[0]);
+  const session = legacySession(data.plan.routines[0]);
   const history = [{ ...session, date: monday, finished: Date.now() }];
   const next = replacePlan(
     { ...data, history, session },
@@ -69,7 +72,7 @@ test("only untouched legacy starters migrate; history, active workout and past s
       routines: ["a", "b", "c"].map((id) => ({ ...data.plan.routines[0], id })),
     },
   };
-  const session = start(legacy.plan.routines[0]);
+  const session = legacySession(legacy.plan.routines[0]);
   const original = {
     ...legacy,
     session,
@@ -83,4 +86,33 @@ test("only untouched legacy starters migrate; history, active workout and past s
   assert.equal(upgradeStarter(updated, "2026-03-04"), updated);
   const custom = { ...original, sample: false };
   assert.equal(upgradeStarter(custom, "2026-03-03"), custom);
+});
+
+function legacySession(routine: Routine): Session {
+  return {
+    id: "legacy",
+    routine,
+    started: Date.now(),
+    index: 0,
+    restUntil: 0,
+    rows: routine.exercises.map((e) =>
+      Array.from({ length: e.sets }, () => ({
+        weight: "",
+        reps: "",
+        done: false,
+      })),
+    ),
+  };
+}
+
+test("one tap adds attendance only; repeats are idempotent and undo restores streak", () => {
+  const gym = data.plan.routines[0];
+  const now = new Date(monday + "T12:00:00");
+  const done = markDone(data, gym, now);
+  assert.equal(streak(done, monday), 1);
+  assert.equal("rows" in done.history[0], false);
+  assert.equal(markDone(done, gym, now), done);
+  assert.deepEqual(backupSchema.parse(done), done);
+  assert.deepEqual(undoDone(done, done.history[0].id, monday), data);
+  assert.deepEqual(undoDone(done, done.history[0].id, "2026-03-03"), done);
 });

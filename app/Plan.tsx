@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
+  Check,
   ChevronDown,
   Dumbbell,
   Moon,
   Pencil,
-  Play,
   Plus,
   Trash2,
   X,
@@ -17,7 +17,11 @@ import styles from "./Plan.module.css";
 type Props = {
   plan: Plan;
   onSave: (plan: Plan) => void;
+  completed: { id: string; routine: Routine }[];
+  activeId?: string;
   onStart: (routine: Routine) => void;
+  onDone: (routine: Routine) => void;
+  onUndo: (id: string) => void;
   sample: boolean;
 };
 
@@ -42,7 +46,16 @@ function newExercise(): Exercise {
   return { id: newId(), name: "", sets: 3, reps: "8–12", rest: 90 };
 }
 
-export default function PlanView({ plan, onSave, onStart, sample }: Props) {
+export default function PlanView({
+  plan,
+  onSave,
+  completed,
+  activeId,
+  onStart,
+  onDone,
+  onUndo,
+  sample,
+}: Props) {
   const [editing, setEditing] = useState<Routine | null>(null);
   const { routines, days } = plan;
   const count = days.filter(Boolean).length;
@@ -134,48 +147,75 @@ export default function PlanView({ plan, onSave, onStart, sample }: Props) {
         {!routines.length && (
           <p className="muted">Add a routine to schedule your first workout.</p>
         )}
-        {routines.map((r) => (
-          <article key={r.id} className={`card ${styles.routine}`}>
-            <div className={styles.heading}>
-              <h3>{r.name}</h3>
-              {r.minutes && (
-                <span className={styles.duration}>{r.minutes} min</span>
+        {routines.map((r) => {
+          const done = completed.find((entry) => entry.routine.id === r.id);
+          return (
+            <article key={r.id} className={`card ${styles.routine}`}>
+              <div className={styles.heading}>
+                <h3>{r.name}</h3>
+                {r.minutes && (
+                  <span className={styles.duration}>{r.minutes} min</span>
+                )}
+                <button
+                  className="icon"
+                  aria-label={`Edit ${r.name}`}
+                  onClick={() => setEditing(r)}
+                >
+                  <Pencil size={18} />
+                </button>
+              </div>
+              {r.description && (
+                <p className={styles.instructions}>{r.description}</p>
               )}
-              <button
-                className="icon"
-                aria-label={`Edit ${r.name}`}
-                onClick={() => setEditing(r)}
-              >
-                <Pencil size={18} />
-              </button>
-            </div>
-            {r.description && (
-              <p className={styles.instructions}>{r.description}</p>
-            )}
-            <ul>
-              {r.exercises.map((ex) => (
-                <li key={ex.id}>
-                  <span>
-                    {ex.name}
-                    {ex.note && <small>{ex.note}</small>}
+              <ul>
+                {r.exercises.map((ex) => (
+                  <li key={ex.id}>
+                    <span>
+                      {ex.name}
+                      {ex.note && <small>{ex.note}</small>}
+                    </span>
+                    <span>
+                      {ex.sets > 1 && `${ex.sets} × `}
+                      {ex.reps}{" "}
+                      {ex.unit === "seconds" ? "sec" : (ex.unit ?? "reps")}
+                      {ex.rest > 0 && <small>{ex.rest} sec rest</small>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {!done && r.id === "gym" && (
+                <button
+                  className="secondary guide-start"
+                  onClick={() => onStart(r)}
+                >
+                  {activeId === r.id ? "Resume workout" : "Start workout"}
+                </button>
+              )}
+              {done ? (
+                <div className={styles.done}>
+                  <span role="status">
+                    <Check size={18} /> Done today
                   </span>
-                  <span>
-                    {ex.sets} × {ex.reps}{" "}
-                    {ex.unit === "seconds" ? "sec" : (ex.unit ?? "reps")}
-                    {ex.rest > 0 && <small>{ex.rest} sec rest</small>}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <button
-              className="secondary"
-              aria-label={`Start ${r.name}`}
-              onClick={() => onStart(r)}
-            >
-              <Play size={16} fill="currentColor" /> Start workout
-            </button>
-          </article>
-        ))}
+                  <button
+                    className="secondary"
+                    aria-label={`Undo ${r.name}`}
+                    onClick={() => onUndo(done.id)}
+                  >
+                    Undo
+                  </button>
+                </div>
+              ) : (
+                <button
+                  className="primary"
+                  aria-label={`Mark ${r.name} as done`}
+                  onClick={() => onDone(r)}
+                >
+                  <Check size={19} /> Mark as done
+                </button>
+              )}
+            </article>
+          );
+        })}
       </section>
       {editing && (
         <RoutineEditor
