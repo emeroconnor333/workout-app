@@ -53,7 +53,16 @@ export const backupSchema = z.object({
   sample: z.boolean(),
   session: session.nullable(),
   history: z.array(
-    session.safeExtend({ finished: z.int(), date: z.iso.date() }),
+    z.union([
+      session.safeExtend({ finished: z.int(), date: z.iso.date() }),
+      z.object({
+        kind: z.literal("attendance"),
+        id: text,
+        routine,
+        finished: z.int(),
+        date: z.iso.date(),
+      }),
+    ]),
   ),
   schedules: z
     .array(

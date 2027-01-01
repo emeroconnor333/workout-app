@@ -1,5 +1,5 @@
 {
-  "name": "repday",
+  "name": "workout-tracker",
   "version": "1.0.0",
   "description": "Offline-first strength training log",
   "scripts": {
@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^6.0.1",
-    "@fontsource/barlow-condensed": "^6.0.3",
+    "@fontsource/racing-sans-one": "^6.0.0",
     "lucide-react": "^1.98.0",
     "next": "^16.5.3",
     "react": "^19.3.1",

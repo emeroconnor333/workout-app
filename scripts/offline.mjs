@@ -1,7 +1,7 @@
 import { readdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 const files = (await readdir("out", { recursive: true }))
-  .filter((path) => /\.(css|js|woff2|png|webp|webmanifest)$/.test(path))
+  .filter((path) => /\.(css|js|woff2|png|svg|webmanifest)$/.test(path))
   .map((path) => "/" + path);
 await writeFile(
   "out/sw.js",

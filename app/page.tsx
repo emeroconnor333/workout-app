@@ -8,12 +8,18 @@ import {
   ChartNoAxesColumn,
 } from "lucide-react";
 import { dateKey, type Data, type Routine } from "./model";
-import { initial, replacePlan, start, upgradeStarter } from "./training";
+import {
+  initial,
+  replacePlan,
+  markDone,
+  undoDone,
+  upgradeStarter,
+} from "./training";
 import { backupSchema } from "./backup";
 import { streak } from "./streak";
 import Plan from "./Plan";
 import Progress from "./Progress";
-import Logger from "./Logger";
+
 import Today from "./Today";
 import Settings from "./Settings";
 
@@ -23,7 +29,7 @@ const tabs = [
   ["Plan", CalendarDays],
   ["Progress", ChartNoAxesColumn],
 ] as const;
-type Page = (typeof tabs)[number][0] | "Settings" | "Workout";
+type Page = (typeof tabs)[number][0] | "Settings";
 export default function App() {
   const [page, setPage] = useState<Page>("Today");
   const [data, setData] = useState<Data>();
@@ -90,19 +96,15 @@ export default function App() {
     window.scrollTo(0, 0);
   }
   if (!data) return <main aria-busy="true" />;
-  const { plan, session, history } = data;
-  function launch(routine: Routine) {
-    if (!data) return;
-    if (!session) save({ ...data, session: start(routine) });
-    else if (
-      session.routine !== routine &&
-      !confirm("A workout is already in progress. Resume it instead?")
-    )
-      return;
-    go("Workout");
-  }
+  const { plan, history } = data;
+  const completed = history.filter((item) => item.date === today);
+  const onDone = (routine: Routine) => {
+    setToday(dateKey());
+    save(markDone(data, routine));
+  };
+  const onUndo = (id: string) => save(undoDone(data, id, dateKey()));
   const count = streak(data, today);
-  const workout = page === "Workout" && session;
+
   return (
     <main className={page === "Today" ? "home" : ""}>
       {warning && (
@@ -110,93 +112,69 @@ export default function App() {
           {warning}
         </div>
       )}
-      {workout ? (
-        <Logger
-          session={session}
-          history={history}
-          onChange={(s) => save({ ...data, session: s })}
-          onBack={() => go("Today")}
-          onDiscard={() => {
-            save({ ...data, session: null });
-            go("Today");
-          }}
-          onFinish={(s) => {
-            save({
-              ...data,
-              session: null,
-              history: [
-                { ...s, date: dateKey(), finished: Date.now() },
-                ...history,
-              ],
-            });
-            go("Progress");
-          }}
+      <header>
+        <button
+          className="brand"
+          onClick={() => go("Today")}
+          aria-label="Workout Tracker home"
+        >
+          <span aria-hidden="true" />
+          Workout Tracker
+        </button>
+        <button
+          className="fire"
+          aria-label={count + " day streak"}
+          onClick={() => go("Progress")}
+        >
+          <Flame size={20} fill="currentColor" />
+          {count}
+        </button>
+        <button
+          className="icon"
+          aria-label="Settings"
+          onClick={() => go(page === "Settings" ? "Today" : "Settings")}
+        >
+          <Settings2 size={23} />
+        </button>
+      </header>
+      {page === "Today" && (
+        <Today
+          key={today + viewDate}
+          today={today}
+          data={data}
+          onDone={onDone}
+          onUndo={onUndo}
+          edit={() => go("Plan")}
         />
-      ) : (
-        <>
-          <header>
-            <button
-              className="brand"
-              onClick={() => go("Today")}
-              aria-label="Repday home"
-            >
-              <i />
-              <i />
-              <i />
-              REPDAY
-            </button>
-            <button
-              className="fire"
-              aria-label={count + " day streak"}
-              onClick={() => go("Progress")}
-            >
-              <Flame size={20} fill="currentColor" />
-              {count}
-            </button>
-            <button
-              className="icon"
-              aria-label="Settings"
-              onClick={() => go(page === "Settings" ? "Today" : "Settings")}
-            >
-              <Settings2 size={23} />
-            </button>
-          </header>
-          {page === "Today" && (
-            <Today
-              key={today + viewDate}
-              today={today}
-              data={data}
-              onStart={launch}
-              edit={() => go("Plan")}
-              progress={() => go("Progress")}
-            />
-          )}
-          {page === "Plan" && (
-            <Plan
-              plan={plan}
-              sample={data.sample}
-              onSave={(p) => save(replacePlan(data, p, dateKey()))}
-              onStart={launch}
-            />
-          )}
-          {page === "Progress" && <Progress data={data} today={today} />}
-          {page === "Settings" && (
-            <Settings data={data} today={today} save={save} />
-          )}
-          <nav>
-            {tabs.map(([name, Icon]) => (
-              <button
-                key={name}
-                aria-current={page === name ? "page" : undefined}
-                onClick={() => go(name)}
-              >
-                <Icon size={23} />
-                {name}
-              </button>
-            ))}
-          </nav>
-        </>
       )}
+      {page === "Plan" && (
+        <Plan
+          plan={plan}
+          completed={completed}
+          sample={data.sample}
+          onSave={(p) => save(replacePlan(data, p, dateKey()))}
+          onDone={onDone}
+          onUndo={onUndo}
+        />
+      )}
+      {page === "Progress" && (
+        <Progress onUndo={onUndo} data={data} today={today} />
+      )}
+      {page === "Settings" && (
+        <Settings data={data} today={today} save={save} />
+      )}
+      <nav>
+        {tabs.map(([name, Icon]) => (
+          <button
+            key={name}
+            aria-current={page === name ? "page" : undefined}
+            onClick={() => go(name)}
+          >
+            <Icon size={23} />
+            {name}
+          </button>
+        ))}
+      </nav>
     </main>
   );
 }

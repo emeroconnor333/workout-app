@@ -25,11 +25,18 @@ export type Session = {
   index: number;
 };
 export type Log = Session & { finished: number; date: string };
+export type Completion = {
+  kind: "attendance";
+  id: string;
+  routine: Routine;
+  finished: number;
+  date: string;
+};
 export type Schedule = { from: string; days: boolean[] };
 export type Data = {
   plan: Plan;
   schedules: Schedule[];
-  history: Log[];
+  history: (Log | Completion)[];
   session: Session | null;
   sample: boolean;
 };

@@ -1,4 +1,4 @@
-import type { Data, Plan, Routine, Session } from "./model";
+import type { Data, Plan, Routine, Completion } from "./model";
 import { dateKey } from "./model";
 
 const stretches = [
@@ -17,7 +17,7 @@ const plan: Plan = {
       name: "Gym session",
       minutes: 45,
       description:
-        "After lifting · 8 minutes of stretching. Hold each stretch for 30 seconds twice per side. Log one set after both sides.",
+        "After lifting · 8 minutes of stretching. Hold each stretch for 30 seconds twice per side.",
       exercises: [
         ...[
           "Goblet squat",
@@ -46,7 +46,7 @@ const plan: Plan = {
           reps: "30",
           unit: "seconds" as const,
           rest: 0,
-          note: "Hold for 30 seconds on each side, then check off one set.",
+          note: "Hold for 30 seconds on each side.",
         })),
       ],
     },
@@ -103,7 +103,7 @@ const plan: Plan = {
           reps: "5",
           unit: "km",
           rest: 0,
-          note: "Log your distance in kilometres.",
+          note: "Choose a comfortable pace.",
         },
       ],
     },
@@ -112,8 +112,14 @@ const plan: Plan = {
 
 // The original app clears sample on any edit or plan import.
 export function upgradeStarter(data: Data, today: string): Data {
-  if (!data.sample || data.plan.routines.map((r) => r.id).join(",") !== "a,b,c")
-    return data;
+  if (!data.sample) return data;
+  const ids = data.plan.routines.map((r) => r.id).join(",");
+  if (
+    ids === "gym,home,run" &&
+    data.plan.routines[0].description?.includes("Log one set")
+  )
+    return { ...data, plan };
+  if (ids !== "a,b,c") return data;
   return { ...replacePlan(data, plan, today), sample: true };
 }
 export function initial(today: string): Data {
@@ -134,21 +140,30 @@ export function replacePlan(data: Data, plan: Plan, today: string): Data {
     schedules: [...schedules, { from: today, days: plan.days.map(Boolean) }],
   };
 }
-export function start(routine: Routine): Session {
-  return {
+export function markDone(data: Data, routine: Routine, now = new Date()): Data {
+  const date = dateKey(now);
+  if (
+    data.history.some(
+      (item) => item.date === date && item.routine.id === routine.id,
+    )
+  )
+    return data;
+  const entry: Completion = {
+    kind: "attendance",
     id:
       crypto.randomUUID?.() ??
       crypto.getRandomValues(new Uint32Array(4)).join("-"),
+    date,
+    finished: now.getTime(),
     routine,
-    started: Date.now(),
-    index: 0,
-    restUntil: 0,
-    rows: routine.exercises.map((e) =>
-      Array.from({ length: e.sets }, () => ({
-        weight: "",
-        reps: "",
-        done: false,
-      })),
+  };
+  return { ...data, history: [entry, ...data.history] };
+}
+export function undoDone(data: Data, id: string, today: string): Data {
+  return {
+    ...data,
+    history: data.history.filter(
+      (item) => item.id !== id || item.date !== today,
     ),
   };
 }
