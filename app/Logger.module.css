@@ -1,0 +1,238 @@
+.logger {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.header,
+.target,
+.target span,
+.navigation,
+.tip,
+.discard,
+.rest {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.header {
+  font-size: 13px;
+}
+.header strong {
+  font-size: 16px;
+}
+.header button {
+  flex: none;
+}
+.finish {
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 15px;
+  color: var(--accent);
+  background: #d0fd5214;
+  border-radius: 24px;
+  font-weight: 800;
+}
+.logger button:disabled {
+  opacity: 0.4;
+}
+.progress {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+.progress div {
+  background: var(--line);
+  border-radius: 4px;
+  flex: 1;
+  height: 5px;
+  overflow: hidden;
+}
+.progress .current {
+  background: #65714a;
+}
+.progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.logger h1 {
+  margin: 6px 0 12px;
+}
+.target {
+  flex-wrap: wrap;
+  font-size: 15px;
+}
+.target span {
+  color: var(--muted);
+  font-size: 14px;
+  gap: 5px;
+}
+.logger p {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.logger .card {
+  padding: 16px clamp(8px, 3vw, 18px);
+}
+.row {
+  display: grid;
+  grid-template-columns:
+    26px minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr)
+    46px;
+  align-items: center;
+  text-align: center;
+  gap: clamp(4px, 1.6vw, 10px);
+  padding: 5px 0;
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+}
+.row span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.labels {
+  padding: 0 0 7px;
+}
+.labels span {
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.05em;
+}
+.row input,
+.row button {
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  text-align: center;
+  border-radius: 12px;
+  color: inherit;
+  background: #101111;
+  border: 1px solid var(--line);
+  font-size: 16px;
+  font-weight: 700;
+  padding: 0;
+}
+.row input::placeholder {
+  color: #939895;
+  font-weight: 500;
+}
+.row input:focus {
+  outline: 2px solid var(--accent);
+}
+.row input[aria-invalid="true"] {
+  outline-color: #ff9999;
+}
+.row button {
+  display: grid;
+  place-items: center;
+  background: var(--line);
+  color: var(--muted);
+}
+.row[data-done="true"] strong {
+  color: var(--accent);
+}
+.row input:read-only {
+  background: transparent;
+  border-color: transparent;
+}
+.row button[aria-pressed="true"],
+.rest {
+  color: #101111;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.error {
+  font-size: 13px;
+  color: #ff9999;
+  text-align: center;
+}
+.hint {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 10px;
+  text-align: center;
+}
+.navigation button:first-child {
+  width: 54px;
+  flex: none;
+  padding: 0;
+}
+.navigation button:last-child {
+  flex: 1;
+}
+.tip,
+.discard {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.tip {
+  align-items: flex-start;
+  padding: 0 4px;
+}
+.tip svg {
+  flex: none;
+  color: var(--accent);
+}
+.discard {
+  margin: auto;
+  min-height: 44px;
+  background: transparent;
+}
+.rest {
+  position: sticky;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 2;
+  padding: 8px 10px 8px 14px;
+  border-radius: 18px;
+  gap: 6px;
+  box-shadow: 0 5px 25px #0006;
+  font-variant-numeric: tabular-nums;
+}
+.rest strong {
+  margin-right: auto;
+  font-size: 16px;
+}
+.rest button {
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 800;
+  background: #10111116;
+  color: inherit;
+  padding: 0 12px;
+  border-radius: 12px;
+}
+.dialog {
+  margin: auto;
+  width: min(380px, 90vw);
+  background: var(--panel);
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 22px;
+}
+.dialog::backdrop {
+  background: #000b;
+}
+.dialog p {
+  margin-bottom: 12px;
+}
+.dialog button {
+  width: 100%;
+  margin-top: 10px;
+}
+.danger {
+  border-radius: 14px;
+  min-height: 50px;
+  color: #101111;
+  background: #ff9999;
+  font-weight: 800;
+}

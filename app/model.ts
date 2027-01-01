@@ -1,0 +1,35 @@
+export type Exercise = {
+  id: string;
+  name: string;
+  sets: number;
+  reps: string;
+  rest: number;
+  note?: string;
+};
+export type Routine = { id: string; name: string; exercises: Exercise[] };
+export type Plan = { routines: Routine[]; days: (string | null)[] }; // Monday first, routine IDs
+export type Row = { weight: string; reps: string; done: boolean };
+export type Session = {
+  id: string;
+  routine: Routine;
+  started: number;
+  rows: Row[][];
+  restUntil: number;
+  index: number;
+};
+export type Log = Session & { finished: number; date: string };
+export type Schedule = { from: string; days: boolean[] };
+export type Data = {
+  plan: Plan;
+  schedules: Schedule[];
+  history: Log[];
+  session: Session | null;
+  sample: boolean;
+};
+export function dateKey(d = new Date()) {
+  return [
+    d.getFullYear(),
+    String(d.getMonth() + 1).padStart(2, "0"),
+    String(d.getDate()).padStart(2, "0"),
+  ].join("-");
+}
